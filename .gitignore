@@ -1,2 +1,5 @@
 .codebuddy/
 舒尔特方格训练.html
+# Rust/WASM 构建中间物（源码与 LICENSE 保留入库，可复现构建）
+schulte-wasm/pkg/
+schulte-wasm/target/

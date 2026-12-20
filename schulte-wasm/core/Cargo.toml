@@ -1,0 +1,17 @@
+[package]
+name = "schulte-core"
+description = "Pure-logic Schulte grid engine. No platform dependencies."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[features]
+default = ["std-clock"]
+std-clock = []
+
+[dev-dependencies]

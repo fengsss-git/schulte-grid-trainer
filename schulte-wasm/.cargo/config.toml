@@ -1,0 +1,3 @@
+# 构建产物放到 /tmp，避免 workspace 目录产生大量 target 文件
+[build]
+target-dir = "/tmp/schulte-wasm-target"
