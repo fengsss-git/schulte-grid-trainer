@@ -83,6 +83,7 @@ h1{font-size:26px;line-height:1.25;margin:6px 0 4px;letter-spacing:.3px}
 .timer{font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.5px;line-height:1}
 .progress{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:64px;text-align:right}
 .target-bar{text-align:center;margin:4px 0 16px;font-size:13px;color:var(--muted)}
+#phase-hint{color:var(--accent);font-weight:700}
 /* 人因层：目标徽章 ≥48px，视觉层级最高 */
 .badge{
   display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:48px;padding:0 12px;
@@ -90,6 +91,7 @@ h1{font-size:26px;line-height:1.25;margin:6px 0 4px;letter-spacing:.3px}
   font-variant-numeric:tabular-nums;vertical-align:middle
 }
 .badge.red{background:var(--red)}.badge.blue{background:var(--blue)}
+.badge.odd{background:var(--warn)}.badge.even{background:var(--blue)}
 .badge.done{background:var(--ok)}
 /* 人因层：8px 间距降低误触率（6px→8px，符合 Material 相邻目标间距建议） */
 .grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:8px;width:100%;margin:0 auto;position:relative}
@@ -105,6 +107,11 @@ h1{font-size:26px;line-height:1.25;margin:6px 0 4px;letter-spacing:.3px}
 .cell.red::after,.cell.blue::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;pointer-events:none}
 .cell.red::after{background:var(--red)}
 .cell.blue::after{border:2px solid var(--blue);background:transparent}
+/* 认知层：奇偶挑战用实心/空心标记做冗余编码——实心=奇数，空心=偶数 */
+.cell.odd{color:var(--warn)}.cell.even{color:var(--blue)}
+.cell.odd::after,.cell.even::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;pointer-events:none}
+.cell.odd::after{background:var(--warn)}
+.cell.even::after{border:2px solid var(--blue);background:transparent}
 .cell:active{transform:scale(.94)}
 .cell.hit{background:var(--ok);border-color:var(--ok);color:#fff!important;opacity:.5;pointer-events:none}
 .cell.hit::after{display:none}
@@ -166,6 +173,7 @@ h1{font-size:26px;line-height:1.25;margin:6px 0 4px;letter-spacing:.3px}
         <button data-v="classic" class="on" aria-pressed="true">正序 1→N</button>
         <button data-v="reverse" aria-pressed="false">倒序 N→1</button>
         <button data-v="color" aria-pressed="false">双色干扰</button>
+        <button data-v="oddeven" aria-pressed="false">奇偶挑战</button>
       </div>
       <div class="toggle-row"><span>提示音效<small>命中与完成的即时反馈</small></span><button class="sw on" id="sw-sound" role="switch" aria-checked="true" aria-label="提示音效"></button></div>
       <div class="toggle-row"><span>震动反馈<small>命中与错误的触觉提示</small></span><button class="sw on" id="sw-vib" role="switch" aria-checked="true" aria-label="震动反馈"></button></div>
@@ -174,7 +182,7 @@ h1{font-size:26px;line-height:1.25;margin:6px 0 4px;letter-spacing:.3px}
 
     <button class="btn primary" id="btn-start">开始训练</button>
     <button class="btn ghost" id="btn-stats">查看训练统计</button>
-    <p class="tip">玩法：保持视线居中，用余光按提示顺序点击数字，用时越短越好。双色模式先按序点红、再点蓝（色块带实心/空心标记辅助区分）。<br>人因建议：眼屏距离约 30–35cm，每次训练 2–5 分钟，及时休息避免疲劳。</p>
+    <p class="tip">玩法：保持视线居中，用余光按提示顺序点击数字，用时越短越好。双色模式先按序点红、再点蓝；奇偶挑战先按序点奇数、再点偶数（实心标记=奇数，空心=偶数）。<br>人因建议：眼屏距离约 30–35cm，每次训练 2–5 分钟，及时休息避免疲劳。</p>
     <div class="spacer"></div>
     <div class="about">
       核心交互思路参考开源项目 <b>jwenjian/schulte-grid</b>（GPL-3.0）<br>
@@ -189,7 +197,7 @@ h1{font-size:26px;line-height:1.25;margin:6px 0 4px;letter-spacing:.3px}
       <div class="timer" id="timer" role="timer" aria-label="计时">0.000</div>
       <div class="progress" id="progress" aria-live="polite">0 / 25</div>
     </div>
-    <div class="target-bar">当前目标 <span class="badge" id="target" aria-live="assertive">1</span></div>
+    <div class="target-bar">当前目标 <span id="phase-hint"></span><span class="badge" id="target" aria-live="assertive">1</span></div>
     <div class="grid" id="grid" role="grid" aria-label="舒尔特方格"></div>
     <div class="game-foot">错误 <span id="mistakes">0</span> 次</div>
     <p class="game-hint">视线保持在方格中心，用余光寻找目标数字</p>
@@ -239,7 +247,7 @@ function load(){try{
     best:d.best||{},sessions:d.sessions||[],
     set:{
       size:[3,4,5,6].indexOf(d.set&&+d.set.size)>=0?+d.set.size:5,
-      mode:["classic","reverse","color"].indexOf(d.set&&d.set.mode)>=0?d.set.mode:"classic",
+      mode:["classic","reverse","color","oddeven"].indexOf(d.set&&d.set.mode)>=0?d.set.mode:"classic",
       sound:d.set?d.set.sound!==false:true,
       vib:d.set?d.set.vib!==false:true,
       strict:!!(d.set&&d.set.strict),
@@ -258,7 +266,7 @@ function view(id){
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function fmt(ms){var m=Math.floor(ms/60000),s=Math.floor((ms%60000)/1000),f=Math.floor(ms%1000);
   return (m>0?m+":":"")+String(s).padStart(m>0?2:1,"0")+"."+String(f).padStart(3,"0")}
-function modeName(m){return {classic:"正序",reverse:"倒序",color:"双色"}[m]||m}
+function modeName(m){return {classic:"正序",reverse:"倒序",color:"双色",oddeven:"奇偶"}[m]||m}
 
 /* ---------- 音效：Web Audio 即时合成，反馈延迟 <50ms ---------- */
 var actx=null;
@@ -284,7 +292,9 @@ var G={cells:[],targets:[],idx:0,mistakes:0,start:0,timer:null,done:false};
 function build(){
   var n=save.set.size*save.set.size,cells=[],i;
   for(i=1;i<=n;i++){
-    var color=save.set.mode==="color"?(Math.random()<.5?"red":"blue"):null;
+    var color=null;
+    if(save.set.mode==="color")color=Math.random()<.5?"red":"blue";
+    else if(save.set.mode==="oddeven")color=(i%2===1)?"odd":"even";
     cells.push({n:i,color:color,hit:false})
   }
   // 双色模式保证两色都出现，避免空目标列
@@ -296,6 +306,11 @@ function build(){
   var targets=[];
   if(save.set.mode==="classic")targets=cells.map(function(c){return {n:c.n,color:null}}).sort(function(a,b){return a.n-b.n});
   else if(save.set.mode==="reverse")targets=cells.map(function(c){return {n:c.n,color:null}}).sort(function(a,b){return b.n-a.n});
+  else if(save.set.mode==="oddeven"){
+    // 奇偶挑战：先升序点完所有奇数，再升序点完所有偶数（规则切换 + 选择性注意）
+    cells.filter(function(c){return c.color==="odd"}).sort(function(a,b){return a.n-b.n}).forEach(function(c){targets.push({n:c.n,color:"odd"})});
+    cells.filter(function(c){return c.color==="even"}).sort(function(a,b){return a.n-b.n}).forEach(function(c){targets.push({n:c.n,color:"even"})});
+  }
   else{
     cells.filter(function(c){return c.color==="red"}).sort(function(a,b){return a.n-b.n}).forEach(function(c){targets.push({n:c.n,color:"red"})});
     cells.filter(function(c){return c.color==="blue"}).sort(function(a,b){return a.n-b.n}).forEach(function(c){targets.push({n:c.n,color:"blue"})});
@@ -311,16 +326,18 @@ function renderGrid(){
     el.className="cell"+(c.color?" "+c.color:"");
     el.dataset.i=i;el.textContent=c.n;
     el.setAttribute("role","gridcell");
-    el.setAttribute("aria-label",(c.color?(c.color==="red"?"红色 ":"蓝色 "):"")+"数字 "+c.n);
+    var cname=c.color==="red"?"红色 ":c.color==="blue"?"蓝色 ":c.color==="odd"?"奇数 ":c.color==="even"?"偶数 ":"";
+    el.setAttribute("aria-label",cname+"数字 "+c.n);
     el.addEventListener("pointerdown",onCell);
     frag.appendChild(el)
   });
   g.appendChild(frag);updateHud()
 }
 function updateHud(){
-  var t=G.targets[G.idx],b=$("target");
-  if(t){b.textContent=t.n;b.className="badge"+(t.color?" "+t.color:"")}
-  else{b.textContent="✓";b.className="badge done"}
+  var t=G.targets[G.idx],b=$("target"),ph=$("phase-hint");
+  if(t){b.textContent=t.n;b.className="badge"+(t.color?" "+t.color:"");
+    ph.textContent=(save.set.mode==="oddeven"&&t.color)?(t.color==="odd"?"奇数阶段":"偶数阶段"):""}
+  else{b.textContent="✓";b.className="badge done";ph.textContent=""}
   $("progress").textContent=G.idx+" / "+G.targets.length;
   $("mistakes").textContent=G.mistakes;
   $("timer").textContent="0.000"
