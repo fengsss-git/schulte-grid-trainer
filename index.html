@@ -103,6 +103,15 @@ h1{font-size:26px;line-height:1.25;margin:6px 0 4px;letter-spacing:.3px}
 .badge.odd{background:var(--warn)}.badge.even{background:var(--blue)}
 .badge.done{background:var(--ok)}
 .grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:8px;width:100%;margin:0 auto;position:relative}
+/* 中心注视锚点：轻提示"视线居中"，可关闭；pointer-events:none 不拦截点击 */
+.focus-anchor{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);
+  border:2px solid var(--accent);border-radius:50%;opacity:.32;pointer-events:none;z-index:3;
+  box-shadow:0 0 0 3px var(--bg);animation:anchorBreathe 2.4s var(--ease) infinite}
+.focus-anchor::before,.focus-anchor::after{content:"";position:absolute;background:var(--accent)}
+.focus-anchor::before{left:50%;top:-6px;width:2px;height:34px;transform:translateX(-50%)}
+.focus-anchor::after{top:50%;left:-6px;height:2px;width:34px;transform:translateY(-50%)}
+.grid[data-anchor="off"] .focus-anchor{display:none}
+@keyframes anchorBreathe{0%,100%{opacity:.2;transform:translate(-50%,-50%) scale(1)}50%{opacity:.4;transform:translate(-50%,-50%) scale(1.12)}}
 .cell{
   aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;
   background:var(--cell);color:var(--celltext);border-radius:12px;box-shadow:var(--shadow-cell);
@@ -125,6 +134,9 @@ h1{font-size:26px;line-height:1.25;margin:6px 0 4px;letter-spacing:.3px}
 .cell:active{transform:scale(.94)}
 .cell.hit{background:var(--ok);border-color:var(--ok);color:#fff!important;opacity:.5;pointer-events:none}
 .cell.hit::after{display:none}
+/* Light 模式：命中格淡出消失（对标 schulte-table.com Light/Classic 变体） */
+.grid[data-light="on"] .cell.hit{opacity:0;transform:scale(.7);transition:opacity .28s var(--ease),transform .28s var(--ease)}
+.grid[data-light="on"] .cell.hit::before{display:none}
 .cell.wrong{background:var(--err);border-color:var(--err);color:#fff!important}
 .cell.wrong::after{display:none}
 .game-foot{text-align:center;color:var(--muted);font-size:13px;margin-top:16px}
@@ -147,6 +159,13 @@ h1{font-size:26px;line-height:1.25;margin:6px 0 4px;letter-spacing:.3px}
 .stat-item .v{text-align:right;font-size:13px;color:var(--muted);line-height:1.5}
 .recent{font-size:12px;color:var(--muted);line-height:2}
 .empty{text-align:center;color:var(--muted);padding:32px 0;font-size:14px}
+.trend-svg{width:100%;height:120px;display:block;overflow:visible}
+.trend-svg .grid-line{stroke:var(--border);stroke-width:1}
+.trend-svg .trend-line{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.trend-svg .trend-dot{fill:var(--accent)}
+.trend-svg .trend-label{fill:var(--muted);font-size:10px}
+.trend-empty{color:var(--muted);font-size:12px;text-align:center;padding:18px 0}
+.streak-bar{text-align:center;font-size:13px;color:var(--warn);font-weight:700;margin-top:14px;min-height:18px}
 #confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:99}
 .piece{position:absolute;top:-20px;width:9px;height:14px;opacity:.9;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:.15}}
@@ -189,9 +208,13 @@ h1{font-size:26px;line-height:1.25;margin:6px 0 4px;letter-spacing:.3px}
       <div class="toggle-row"><span>提示音效<small>命中与完成的即时反馈</small></span><button class="sw on" id="sw-sound" role="switch" aria-checked="true" aria-label="提示音效"></button></div>
       <div class="toggle-row"><span>震动反馈<small>命中与错误的触觉提示</small></span><button class="sw on" id="sw-vib" role="switch" aria-checked="true" aria-label="震动反馈"></button></div>
       <div class="toggle-row"><span>严格模式<small>点错立即结束本轮</small></span><button class="sw" id="sw-strict" role="switch" aria-checked="false" aria-label="严格模式"></button></div>
+      <div class="toggle-row"><span>中心注视点<small>显示十字锚点，帮助视线居中（核心训练要求）</small></span><button class="sw on" id="sw-anchor" role="switch" aria-checked="true" aria-label="中心注视点"></button></div>
+      <div class="toggle-row"><span>命中即消失<small>已点数字淡出（Light 模式）；关闭则保留显示</small></span><button class="sw" id="sw-light" role="switch" aria-checked="false" aria-label="命中即消失"></button></div>
     </div>
     <button class="btn primary" id="btn-start">开始训练</button>
+    <button class="btn ghost" id="btn-daily">每日挑战（当天全球同一棋盘）</button>
     <button class="btn ghost" id="btn-stats">查看训练统计</button>
+    <div class="streak-bar" id="streak-bar" aria-live="polite"></div>
     <p class="tip">玩法：保持视线居中，用余光按提示顺序点击数字，用时越短越好。双色模式先按序点红、再点蓝；奇偶挑战先按序点奇数、再点偶数（实心标记=奇数，空心=偶数）。<br>人因建议：眼屏距离约 30–35cm，每次训练 2–5 分钟，及时休息避免疲劳。</p>
     <div class="spacer"></div>
     <div class="about">
@@ -207,7 +230,7 @@ h1{font-size:26px;line-height:1.25;margin:6px 0 4px;letter-spacing:.3px}
       <div class="progress" id="progress" aria-live="polite">0 / 25</div>
     </div>
     <div class="target-bar">当前目标 <span id="phase-hint"></span><span class="badge" id="target" aria-live="assertive">1</span></div>
-    <div class="grid" id="grid" role="grid" aria-label="舒尔特方格"></div>
+    <div class="grid" id="grid" role="grid" aria-label="舒尔特方格"><div class="focus-anchor" id="focus-anchor" aria-hidden="true"></div></div>
     <div class="game-foot">错误 <span id="mistakes">0</span> 次</div>
     <p class="game-hint">视线保持在方格中心，用余光寻找目标数字</p>
   </section>
@@ -231,6 +254,10 @@ h1{font-size:26px;line-height:1.25;margin:6px 0 4px;letter-spacing:.3px}
   <section id="view-stats" class="view" aria-label="训练统计">
     <div class="head-row"><div><h1>训练统计</h1><p class="sub">本机记录 · 按难度与模式分组</p></div></div>
     <div class="card" id="stats-list"></div>
+    <div class="card" id="trend-card">
+      <p class="label">成绩趋势 <span id="trend-scope" style="font-weight:400;text-transform:none;letter-spacing:0"></span></p>
+      <div id="trend-chart"></div>
+    </div>
     <div class="card">
       <p class="label">最近训练</p>
       <div class="recent" id="recent-list"></div>
@@ -642,7 +669,7 @@ window._reduceMotion=window.matchMedia&&window.matchMedia("(prefers-reduced-moti
 
 var KEY="schulteTrainer.v2";
 var $=function(id){return document.getElementById(id)};
-function defaults(){return {best:{},sessions:[],set:{size:5,mode:"classic",sound:true,vib:true,strict:false,theme:"auto"}}}
+function defaults(){return {best:{},sessions:[],set:{size:5,mode:"classic",sound:true,vib:true,strict:false,theme:"auto",anchor:true,light:false,streak:{count:0,last:""}}}}
 function load(){try{
   var d=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem("schulteTrainer.v1")||"{}"),base=defaults();
   return {
@@ -653,8 +680,11 @@ function load(){try{
       sound:d.set?d.set.sound!==false:true,
       vib:d.set?d.set.vib!==false:true,
       strict:!!(d.set&&d.set.strict),
+      anchor:d.set?d.set.anchor!==false:true,
+      light:!!(d.set&&d.set.light),
       theme:["auto","light","dark"].indexOf(d.set&&d.set.theme)>=0?d.set.theme:"auto"
-    }
+    },
+    streak:d.streak&&typeof d.streak.count==="number"?d.streak:{count:0,last:""}
   }
 }catch(e){return defaults()}}
 var save=load();
@@ -690,9 +720,9 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 
 /* ---------- 游戏逻辑：目标序列由 Rust/WASM 引擎决定 ---------- */
 var G={engine:null,cells:[],targets:[],idx:0,mistakes:0,start:0,timer:null,done:false};
-function build(){
+function build(seedOverride){
   var size=save.set.size,mode=save.set.mode;
-  var seed=(Date.now()^(Math.random()*0xFFFFFFFF))>>>0;
+  var seed=typeof seedOverride==="number"?seedOverride:((Date.now()^(Math.random()*0xFFFFFFFF))>>>0);
   var eng=new wasm_bindgen.WasmGame(size,mode,BigInt(seed));
   var vals=JSON.parse(eng.values());
   var cols=JSON.parse(eng.colors());
@@ -711,7 +741,10 @@ function build(){
 function fontFor(s){return {3:"clamp(28px,9vw,50px)",4:"clamp(23px,7vw,42px)",5:"clamp(19px,5.6vw,36px)",6:"clamp(15px,4.5vw,30px)"}[s]}
 function renderGrid(){
   var g=$("grid"),frag=document.createDocumentFragment();
-  g.innerHTML="";g.style.setProperty("--cols",save.set.size);g.style.setProperty("--cell-font",fontFor(save.set.size));
+  // 清空格子但保留注视锚点
+  Array.prototype.slice.call(g.querySelectorAll(".cell")).forEach(function(el){el.remove()});
+  g.style.setProperty("--cols",save.set.size);g.style.setProperty("--cell-font",fontFor(save.set.size));
+  g.dataset.anchor=save.set.anchor?"on":"off";g.dataset.light=save.set.light?"on":"off";
   G.cells.forEach(function(c,i){
     var el=document.createElement("div");
     el.className="cell"+(c.color?" "+c.color:"");
@@ -760,13 +793,21 @@ function finish(failed){
   if(!failed){sfxWin();confetti();store(ms)}
   setTimeout(function(){showResult(failed,ms)},failed?350:550)
 }
+function todayKey(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function bumpStreak(){var t=todayKey(),s=save.streak;
+  if(s.last===t)return;
+  var y=new Date();y.setDate(y.getDate()-1);var yk=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();
+  s.count=(s.last===yk)?s.count+1:1;s.last=t}
 function store(ms){
   var key=save.set.size+"-"+save.set.mode,prev=save.best[key],isRecord=!prev||ms<prev;
   if(isRecord)save.best[key]=ms;
-  save.sessions.unshift({size:save.set.size,mode:save.set.mode,ms:ms,mistakes:G.mistakes,date:Date.now()});
+  bumpStreak();
+  save.sessions.unshift({size:save.set.size,mode:save.set.mode,ms:ms,mistakes:G.mistakes,date:Date.now(),daily:!!G.daily});
   if(save.sessions.length>300)save.sessions.length=300;
   persist();window._isRecord=isRecord
 }
+function renderStreak(){var el=$("streak-bar"),s=save.streak;
+  el.textContent=s.count>0?"连续训练 "+s.count+" 天":"完成一次训练开始连续记录"}
 function rank(ms,size){var r=ms/(size*size*800);return r<1?"优秀":r<1.75?"良好":r<2.5?"一般":"继续加油"}
 function showResult(failed,ms){
   $("result-title").textContent=failed?"训练中断（严格模式）":"训练完成";
@@ -804,7 +845,9 @@ function swBind(id,key){var el=$(id);el.addEventListener("click",function(){
   el.classList.toggle("on",save.set[key]);el.setAttribute("aria-checked",save.set[key]?"true":"false");
   persist();if(key==="sound"&&save.set.sound)sfxTap()
 })}
-swBind("sw-sound","sound");swBind("sw-vib","vib");swBind("sw-strict","strict");
+swBind("sw-sound","sound");swBind("sw-vib","vib");swBind("sw-strict","strict");swBind("sw-anchor","anchor");swBind("sw-light","light");
+$("sw-anchor").addEventListener("click",function(){$("grid").dataset.anchor=save.set.anchor?"on":"off"});
+$("sw-light").addEventListener("click",function(){$("grid").dataset.light=save.set.light?"on":"off"});
 $("btn-theme").addEventListener("click",function(){
   var order=["auto","light","dark"],i=order.indexOf(save.set.theme),next=order[(i+1)%3];
   save.set.theme=next;applyTheme();persist()
@@ -814,11 +857,16 @@ function applyTheme(){
   else document.documentElement.setAttribute("data-theme",save.set.theme);
   $("btn-theme").textContent="主题:"+({auto:"跟随",light:"浅色",dark:"深色"}[save.set.theme])
 }
-function start(){build();renderGrid();view("view-game");audio()}
-$("btn-start").addEventListener("click",start);
-$("btn-again").addEventListener("click",start);
+function start(seedOverride){build(seedOverride);renderGrid();view("view-game");audio()}
+$("btn-start").addEventListener("click",function(){start()});
+$("btn-again").addEventListener("click",function(){start(G.daily?dailySeed():undefined)});
+// 每日挑战：以 UTC 日期为种子，全球同一天同一棋盘
+function dailySeed(){var d=new Date(),key=d.getUTCFullYear()+"-"+(d.getUTCMonth()+1)+"-"+d.getUTCDate();
+  var h=2166136261;for(var i=0;i<key.length;i++){h^=key.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+$("btn-daily").addEventListener("click",function(){G.daily=true;start(dailySeed())});
+$("btn-start").addEventListener("click",function(){G.daily=false});
 $("btn-quit").addEventListener("click",function(){G.done=true;clearInterval(G.timer);unlockScreen();view("view-setup")});
-$("btn-home").addEventListener("click",function(){view("view-setup")});
+$("btn-home").addEventListener("click",function(){renderStreak();view("view-setup")});
 $("btn-stats").addEventListener("click",renderStats);
 $("btn-back").addEventListener("click",function(){view("view-setup")});
 $("btn-clear").addEventListener("click",function(){
@@ -837,6 +885,7 @@ function renderStats(){
       list.appendChild(d)
     })
   }
+  renderTrend();
   var recent=$("recent-list");recent.innerHTML="";
   if(!save.sessions.length){recent.innerHTML='<div class="empty">暂无记录</div>'}
   else save.sessions.slice(0,10).forEach(function(x){
@@ -845,16 +894,49 @@ function renderStats(){
   });
   view("view-stats")
 }
+/* 成绩趋势：当前难度+模式的最近10次用时折线（越低越好），纯SVG无依赖 */
+function renderTrend(){
+  var box=$("trend-chart"),scope=$("trend-scope");
+  var size=save.set.size,mode=save.set.mode;
+  scope.textContent="· "+size+"×"+size+" "+modeName(mode);
+  var arr=save.sessions.filter(function(x){return x.size==size&&x.mode==mode&&typeof x.ms==="number"&&x.ms>0});
+  arr=arr.slice(0,10).slice().reverse();
+  if(arr.length<2){box.innerHTML='<div class="trend-empty">该配置下至少完成 2 次训练后显示趋势</div>';return}
+  var W=300,H=120,padL=6,padR=6,padT=10,padB=20;
+  var vals=arr.map(function(x){return x.ms});
+  var max=Math.max.apply(null,vals),min=Math.min.apply(null,vals);
+  var span=max-min||max||1;
+  var xs=vals.map(function(_,i){return padL+(W-padL-padR)*(arr.length===1?0.5:i/(arr.length-1))});
+  var ys=vals.map(function(v){return padT+(H-padT-padB)*(1-(v-min)/span)});
+  var s='<svg class="trend-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="最近'+arr.length+'次用时趋势">';
+  // 基线
+  s+='<line class="grid-line" x1="'+padL+'" y1="'+(H-padB)+'" x2="'+(W-padR)+'" y2="'+(H-padB)+'"/>';
+  // 折线
+  var pts=xs.map(function(x,i){return x+","+ys[i]}).join(" ");
+  s+='<polyline class="trend-line" points="'+pts+'"/>';
+  // 点 + 首尾标签
+  xs.forEach(function(x,i){
+    s+='<circle class="trend-dot" cx="'+x+'" cy="'+ys[i]+'" r="3"/>';
+    if(i===0||i===xs.length-1){
+      s+='<text class="trend-label" x="'+x+'" y="'+(ys[i]-7)+'" text-anchor="'+(i===0?"start":"end")+'">'+fmt(vals[i])+'</text>';
+    }
+  });
+  // 起始/结束说明
+  s+='<text class="trend-label" x="'+padL+'" y="'+(H-4)+'">较早</text>';
+  s+='<text class="trend-label" x="'+(W-padR)+'" y="'+(H-4)+'" text-anchor="end">最近</text>';
+  s+='</svg>';
+  box.innerHTML=s;
+}
 /* 初始化 */
 (function init(){
   var all=$("seg-size").querySelectorAll("button"),i;
   for(i=0;i<all.length;i++){var on=+all[i].dataset.v===save.set.size;all[i].classList.toggle("on",on);all[i].setAttribute("aria-pressed",on?"true":"false")}
   var m=$("seg-mode").querySelectorAll("button");
   for(i=0;i<m.length;i++){var on2=m[i].dataset.v===save.set.mode;m[i].classList.toggle("on",on2);m[i].setAttribute("aria-pressed",on2?"true":"false")}
-  [["sw-sound","sound"],["sw-vib","vib"],["sw-strict","strict"]].forEach(function(p){
+  [["sw-sound","sound"],["sw-vib","vib"],["sw-strict","strict"],["sw-anchor","anchor"],["sw-light","light"]].forEach(function(p){
     $(p[0]).classList.toggle("on",save.set[p[1]]);$(p[0]).setAttribute("aria-checked",save.set[p[1]]?"true":"false")
   });
-  applyTheme();
+  applyTheme();renderStreak();
   document.addEventListener("gesturestart",function(e){e.preventDefault()});
   document.addEventListener("contextmenu",function(e){e.preventDefault()});
   // 隐藏加载遮罩
